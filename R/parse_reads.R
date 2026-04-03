@@ -85,6 +85,7 @@ biotek_300_700_universal <- function(file,overflow){
   n <- length(wavelengths)
   wv_names = wavelengths |> {function(x) paste("wv",x,sep="")}() # pipe the contents of wavelengths into an anonymous function to create wavelength names
   rows <- list(c(25:(25+n)),c(70:(70+n)),c(115:(115+n)),c(160:(160+n)))
+
   raw_abs = data.frame(matrix(NA, nrow=41,ncol=1))
   for (i in rows){
     abs <-  openxlsx::read.xlsx(file, rows = i, cols = 3:(3+96), colNames=TRUE)
@@ -139,7 +140,58 @@ biotek_300_700_universal <- function(file,overflow){
 }
 
 
+#' helper for the 380:700 nm spectra biotek read protocol
+#'
+#' This function parses a read file from a spectrophotometer
+#'
+#' @param file Path to the input file
+#' @export
+biotek_380_700_universal <- function(file,overflow){
+  p_rows <- 16
+  p_cols <- 24
+  wavelengths <-  seq(380,700,10)
+  n <- length(wavelengths)
+  wv_names = wavelengths |> {function(x) paste("wv",x,sep="")}() # pipe the contents of wavelengths into an anonymous function to create wavelength names
 
+  raw_abs <- openxlsx::read.xlsx(file, rows = 82:610, cols = 3:26, colNames=TRUE) # change depending on file format
+
+  #### function that parses out each well plate row of data
+  clean_abs <- data.frame()
+  for (j in 1:p_cols)
+    for (i in 1:p_rows) {
+      # print(i)
+      row <- raw_abs[(1 + ( n*(i - 1))): (n*i),j ]
+      clean_abs <- rbind(clean_abs,row)
+    }
+
+  # # browser()
+  ## check for correct dimensions
+  n_rows <- nrow(clean_abs)
+  n_cols <- ncol(clean_abs)
+  if (n_rows != 384 | n_cols != n){
+    stop(paste0("Data parsing not correct dimensions (384 rows x ", n," cols) \n"))
+  }
+
+
+  ### parsed out absorbances
+
+  ## transposing the data where the columns are the wavelengths_510_700 ## can't combine until data is excluded
+
+  colnames(clean_abs) <-wv_names
+  for (i in 1:nrow(clean_abs)){
+    for (j in 1:ncol(clean_abs)){
+      if (clean_abs[i,j] == "OVRFLW"){
+        clean_abs[i,j] = overflow
+
+      }else{
+        clean_abs[i,j]=as.numeric(clean_abs[i,j])
+      }
+    }
+  }
+  clean_abs <- as.data.frame(sapply(clean_abs, as.numeric))
+  colnames(clean_abs) <-wv_names
+  return(clean_abs)
+}
 
 
 
