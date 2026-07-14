@@ -138,7 +138,135 @@ biotek_300_700_universal <- function(file,overflow){
   colnames(clean_abs) <-wv_names
   return(clean_abs)
 }
+#' helper for the AlphaGrow 15-wavelength biotek read protocol
+#'
+#' This function parses a read file from a spectrophotometer
+#'
+#' @param file Path to the input file
+#'
+#' @export
 
+biotek_fifteen_wavelengths_universal <- function(file,overflow){
+  p_rows <- 16
+  p_cols <- 24
+  wavelengths <-  c(380,390,420,460,480,490,500,540,550,580,600,610,620,660,690)
+  n <- length(wavelengths)
+  wv_names = wavelengths |> {function(x) paste("wv",x,sep="")}() # pipe the contents of wavelengths into an anonymous function to create wavelength names
+
+  # Auto-locate the data block (robust to metadata row shifts between exports):
+  # cols 3:26 are empty in the metadata, so read.xlsx drops those rows and the
+  # first returned row is the 1..24 well-column header; the next n*p_rows are data.
+  full <- openxlsx::read.xlsx(file, cols = 3:26, colNames = FALSE)
+  .hdr <- NA
+  for (.r in 1:min(50, nrow(full))) {
+    .v <- suppressWarnings(as.numeric(unlist(full[.r, ])))
+    if (all(!is.na(.v)) && length(.v) == p_cols && all(.v == 1:p_cols)) { .hdr <- .r; break }
+  }
+  if (is.na(.hdr)) stop("could not locate the 1..24 well-column header row")
+  raw_abs <- full[(.hdr + 1):(.hdr + n * p_rows), ]
+
+  #### function that parses out each well plate row of data
+  clean_abs <- data.frame()
+  for (j in 1:p_cols)
+    for (i in 1:p_rows) {
+      # print(i)
+      row <- raw_abs[(1 + ( n*(i - 1))): (n*i),j ]
+      clean_abs <- rbind(clean_abs,row)
+    }
+
+  # # browser()
+  ## check for correct dimensions
+  n_rows <- nrow(clean_abs)
+  n_cols <- ncol(clean_abs)
+  if (n_rows != 384 | n_cols != n){
+    stop(paste0("Data parsing not correct dimensions (384 rows x ", n," cols) \n"))
+  }
+
+
+  ### parsed out absorbances
+
+  ## transposing the data where the columns are the wavelengths ## can't combine until data is excluded
+
+
+
+  for (i in 1:nrow(clean_abs)){
+    for (j in 1:ncol(clean_abs)){
+      if (isTRUE(clean_abs[i,j] == "OVRFLW")){
+        clean_abs[i,j] = overflow
+      }else{
+        clean_abs[i,j]=as.numeric(clean_abs[i,j])
+      }
+    }
+  }
+  clean_abs<- as.data.frame(sapply(clean_abs, as.numeric))
+  colnames(clean_abs) <-wv_names
+  return(clean_abs)
+}
+
+
+#' helper for the AlphaGrow 18-wavelength biotek read protocol
+#'
+#' This function parses a read file from a spectrophotometer
+#'
+#' @param file Path to the input file
+#'
+#' @export
+biotek_eighteen_wavelengths_universal <- function(file,overflow){
+  p_rows <- 16
+  p_cols <- 24
+  wavelengths <-  c(380,400,420,430,460,480,490,500,530,540,550,600,620,630,660,680,690,700)
+  n <- length(wavelengths)
+  wv_names = wavelengths |> {function(x) paste("wv",x,sep="")}() # pipe the contents of wavelengths into an anonymous function to create wavelength names
+
+  # Auto-locate the data block (robust to metadata row shifts between exports):
+  # cols 3:26 are empty in the metadata, so read.xlsx drops those rows and the
+  # first returned row is the 1..24 well-column header; the next n*p_rows are data.
+  full <- openxlsx::read.xlsx(file, cols = 3:26, colNames = FALSE)
+  .hdr <- NA
+  for (.r in 1:min(60, nrow(full))) {
+    .v <- suppressWarnings(as.numeric(unlist(full[.r, ])))
+    if (all(!is.na(.v)) && length(.v) == p_cols && all(.v == 1:p_cols)) { .hdr <- .r; break }
+  }
+  if (is.na(.hdr)) stop("could not locate the 1..24 well-column header row")
+  raw_abs <- full[(.hdr + 1):(.hdr + n * p_rows), ]
+
+  #### function that parses out each well plate row of data
+  clean_abs <- data.frame()
+  for (j in 1:p_cols)
+    for (i in 1:p_rows) {
+      # print(i)
+      row <- raw_abs[(1 + ( n*(i - 1))): (n*i),j ]
+      clean_abs <- rbind(clean_abs,row)
+    }
+
+  # # browser()
+  ## check for correct dimensions
+  n_rows <- nrow(clean_abs)
+  n_cols <- ncol(clean_abs)
+  if (n_rows != 384 | n_cols != n){
+    stop(paste0("Data parsing not correct dimensions (384 rows x ", n," cols) \n"))
+  }
+
+
+  ### parsed out absorbances
+
+  ## transposing the data where the columns are the wavelengths ## can't combine until data is excluded
+
+
+
+  for (i in 1:nrow(clean_abs)){
+    for (j in 1:ncol(clean_abs)){
+      if (isTRUE(clean_abs[i,j] == "OVRFLW")){
+        clean_abs[i,j] = overflow
+      }else{
+        clean_abs[i,j]=as.numeric(clean_abs[i,j])
+      }
+    }
+  }
+  clean_abs<- as.data.frame(sapply(clean_abs, as.numeric))
+  colnames(clean_abs) <-wv_names
+  return(clean_abs)
+}
 
 #' helper for the 380:700 nm spectra biotek read protocol
 #'
@@ -153,7 +281,17 @@ biotek_380_700_universal <- function(file,overflow){
   n <- length(wavelengths)
   wv_names = wavelengths |> {function(x) paste("wv",x,sep="")}() # pipe the contents of wavelengths into an anonymous function to create wavelength names
 
-  raw_abs <- openxlsx::read.xlsx(file, rows = 82:610, cols = 3:26, colNames=TRUE) # change depending on file format
+  # Auto-locate the data block (robust to metadata row shifts between exports):
+  # cols 3:26 are empty in the metadata, so read.xlsx drops those rows and the
+  # first returned row is the 1..24 well-column header; the next n*p_rows are data.
+  full <- openxlsx::read.xlsx(file, cols = 3:26, colNames = FALSE)
+  .hdr <- NA
+  for (.r in 1:min(80, nrow(full))) {
+    .v <- suppressWarnings(as.numeric(unlist(full[.r, ])))
+    if (all(!is.na(.v)) && length(.v) == p_cols && all(.v == 1:p_cols)) { .hdr <- .r; break }
+  }
+  if (is.na(.hdr)) stop("could not locate the 1..24 well-column header row")
+  raw_abs <- full[(.hdr + 1):(.hdr + n * p_rows), ]
 
   #### function that parses out each well plate row of data
   clean_abs <- data.frame()
@@ -180,7 +318,7 @@ biotek_380_700_universal <- function(file,overflow){
   colnames(clean_abs) <-wv_names
   for (i in 1:nrow(clean_abs)){
     for (j in 1:ncol(clean_abs)){
-      if (clean_abs[i,j] == "OVRFLW"){
+      if (isTRUE(clean_abs[i,j] == "OVRFLW")){
         clean_abs[i,j] = overflow
 
       }else{

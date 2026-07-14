@@ -27,7 +27,9 @@ check_background_subtr <- function(df, subtraction_threshold=-0.1, wavelength_ke
     # row_values is a list or matrix of row values, flatten to vector
     all_row_values <- unlist(row_values)
     # If any value in this row across dataframes fails the condition...
-    if (any(all_row_values <= subtraction_threshold)) {
+    # (anyNA catches OVRFLW/saturated wells, which parse to NaN -> flag them FALSE
+    #  instead of letting any(NaN <= thr) return NA and crash the if().)
+    if (anyNA(all_row_values) || any(all_row_values <= subtraction_threshold, na.rm = TRUE)) {
       pass[i] <- FALSE
       cat("Well :", df[i, 'WP384'], "is flagged with values < -0.1 \n")
     }

@@ -26,8 +26,13 @@ pHPredict <- function(read_file,model,wavelength_keyword="wv",dye_name="universa
   qc<- quality_control(bg_sub_abs,...)
   # normalize data
   norm_abs <- normalize(bg_sub_abs,...)
-  # only wavelengths used for the model
-  preds <- predict(norm_abs,model[[1]]) # actual model function
+  # Skip wells with non-finite absorbances (e.g. OVRFLW/saturated): the GP cannot
+  # take NaN/Inf. Predict the valid wells; leave the rest as NA (QC already flags them).
+  valid <- apply(norm_abs, 1, function(r) all(is.finite(as.numeric(r))))
+  preds_valid <- predict(norm_abs[valid, , drop = FALSE], model[[1]]) # actual model function
+  preds <- preds_valid[rep(NA_integer_, nrow(norm_abs)), , drop = FALSE]
+  rownames(preds) <- NULL
+  preds[valid, ] <- preds_valid
 
   return(cbind(preds,metadata,qc))
 
